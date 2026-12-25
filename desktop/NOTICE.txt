@@ -1,0 +1,8 @@
+CircuitFlow includes these separate programs and libraries:
+
+arduino-cli 1.1.1, GNU GPL v3. Source: https://github.com/arduino/arduino-cli/tree/v1.1.1
+Electron, MIT. https://github.com/electron/electron
+serialport, MIT. https://github.com/serialport/node-serialport
+ssh2, MIT. https://github.com/mscdex/ssh2
+qrcode-generator, MIT. https://github.com/kazuhikoarase/qrcode-generator
+Board lists use names, USB IDs and specs from the Arduino, Espressif, STM32duino, arduino-pico, PlatformIO, CircuitPython, MicroPython and Armbian projects.
