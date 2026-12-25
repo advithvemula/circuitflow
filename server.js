@@ -1,16 +1,17 @@
 // CircuitFlow web server: serves the preview site and a small board search API. No packages needed.
 const http = require("http"), fs = require("fs"), path = require("path"), zlib = require("zlib");
 const ROOT = path.join(__dirname, "public"), PORT = process.env.PORT || 3000;
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".jpg": "image/jpeg" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".jpg": "image/jpeg", ".png": "image/png", ".webmanifest": "application/manifest+json" };
 
 // Every file is read once at start, so a request can only ever reach a file in this list
 const FILES = new Map();
 for (const name of fs.readdirSync(ROOT)) {
   const ext = path.extname(name); if (!TYPES[ext]) continue;
   const body = fs.readFileSync(path.join(ROOT, name)), tag = '"' + require("crypto").createHash("sha1").update(body).digest("hex").slice(0, 16) + '"';
-  FILES.set("/" + name, { body, gz: ext === ".jpg" ? null : zlib.gzipSync(body), type: TYPES[ext], tag });
+  FILES.set("/" + name, { body, gz: /jpg|png/.test(ext) ? null : zlib.gzipSync(body), type: TYPES[ext], tag });
 }
 FILES.set("/", FILES.get("/index.html"));
+FILES.set("/mobile", FILES.get("/mobile.html")); FILES.set("/download", FILES.get("/download.html"));
 
 const clean = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, "");
 const BOARDS = JSON.parse(FILES.get("/all.json").body).map(b => ({ name: b[0], maker: b[1], chip: b[2], mhz: b[3], flashKB: b[4], memoryKB: b[5], wireless: b[6], usb: b[7], key: clean(b[0] + b[1] + b[2]) }));
