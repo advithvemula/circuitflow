@@ -5,6 +5,8 @@
 <title>CircuitFlow</title>
 <meta name="claude:search" content="CircuitFlow is a desktop app for clone and unbranded development boards such as Arduino, ESP32, ESP8266, Pico and STM32 copies. It knows thousands of boards and finds them over USB, Bluetooth and Wi-Fi, reads the real chip, and shows specs and clone checks in an information hub. It has a code workspace with upload, an AI hardware tutor that writes code, an AI board finder a kids mode with missions, blocks and badges, a parent account, live graphs, pin maps, a wiring helper, a clone test, backups, Python, a phone remote and a circuit and robot simulator.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="CircuitFlow helps you identify clone development boards, wire parts, write code and learn electronics.">
+<link rel="icon" href="icon-192.png">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions":["full-access"]}</script>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fdfbff,#10141b);--ink:light-dark(#15171c,#f3f6fb);--sub:light-dark(#373d47,#d0d7e2);--panel:light-dark(#fff,#1a202a);--tile:light-dark(#e1e9f0,#242d39);--tip:light-dark(#d6e3ff,#1f3558);--blue:light-dark(#005cc5,#1467cf);--link:light-dark(#00509f,#9cc6ff);--hero:#1c466f;--line:light-dark(#c3ccd8,#3a4656);--sketch:#303030;--ok:light-dark(#00704a,#5ee0ab);--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05);--s5:light-dark(#ee7fac,#e24d8b);--s6:light-dark(#008a17,#0aac23)}
@@ -33,6 +35,7 @@ main{margin-left:96px;padding:26px max(20px,3vw) 50px;max-width:1280px}
 main>section{max-width:1120px;margin:auto}
 body.kid main{margin-left:0;max-width:none}body.kid #nav{display:none}
 #bar{background:var(--tip);border-radius:18px;padding:12px 18px;margin:0 auto 20px;max-width:1120px}
+.btnl{display:inline-flex;align-items:center;min-height:44px;padding:8px 20px;border-radius:22px;background:var(--blue);color:#fff;text-decoration:none}
 @media(max-width:760px){#nav{top:auto;right:0;width:auto;border:0;border-top:1px solid var(--line);flex-direction:row;padding:6px 8px}#nav button{flex:1;padding:6px 2px}main{margin:0;padding:20px 20px 100px}h1{font-size:29px}}
 @media(min-width:1180px){body.tutor:not(.kid) main{margin-right:430px}}
 </style>
@@ -44,7 +47,7 @@ body.kid main{margin-left:0;max-width:none}body.kid #nav{display:none}
 <button data-v="sim"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4M9 13v1M15 13v1M1 13h3M20 13h3"/></svg>Sim</button>
 <button data-v="tools"><svg class="i" viewBox="0 0 24 24"><path d="M3 20h18M4 16l5-6 4 4 7-9M20 5h-4M20 5v4"/></svg>Tools</button></nav>
 <main>
-<div id="bar" class="row" hidden><span id="barText" style="flex:1 1 300px;font-weight:600"></span><button id="install" class="go" hidden>Install the app</button></div>
+<div id="bar" class="row" hidden><span id="barText" style="flex:1 1 300px;font-weight:600"></span><button id="install" class="go" hidden>Install the app</button><a id="barLink" class="btnl" href="https://circuitflow.onrender.com/download.html" target="_blank" rel="noopener" hidden>Get the app</a></div>
 
 <section id="v-board">
 <style>
@@ -190,9 +193,10 @@ dialog{border:0;border-radius:24px;background:var(--panel);color:var(--ink);max-
 <form class="send" id="agForm"><textarea id="agQ" aria-label="Ask the tutor" placeholder="Explain this starter sketch and suggest a safe next step."></textarea><button class="go up" id="agGo" aria-label="Ask"></button></form></aside>
 <dialog id="pick" aria-labelledby="pickH" style="width:min(640px,94vw)"><div class="hd" style="margin-bottom:12px"><h2 id="pickH" style="margin:0;flex:1"></h2><button id="pickX" type="button">Close</button></div><input id="pickQ" placeholder="Name, maker or chip" aria-label="Search boards"><div id="pickL" class="plist" style="height:52vh;overflow:auto;margin-top:12px;align-content:start"></div></dialog>
 <dialog id="dlg"><form method="dialog" id="dlgF"><h2 id="dlgH"></h2><p id="dlgP" style="overflow-wrap:anywhere"></p><input id="dlgI" autocomplete="off" aria-labelledby="dlgH" style="margin-bottom:14px"><div class="row"><button class="go" value="yes" id="dlgY">OK</button><button value="no" id="dlgN" formnovalidate>Cancel</button></div></form></dialog>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="qrcode.js"></script>
 <script src="boards.js"></script>
 <script src="reader.js"></script>
+<script src="link.js"></script>
 <script src="kit.js"></script>
 <script src="app.js"></script>
 </body>
