@@ -46,8 +46,6 @@ const HELPERS = {
     io.on = d => emit("out", dec.decode(d, { stream: true })); io.gone = () => { if (!over) { over = true; emit("err", "The board was unplugged."); done(); } }; handle({ write: t => io.sp?.isOpen && io.write(Buffer.from(t, p.raw ? "base64" : "utf8")).catch(() => { }), end: stop, kill: stop });
     try { await io.open({ baud: +p.baud, parity: "none" }); await io.signals(true, true).catch(() => { }); } catch (e) { over = true; no(e); }
   }),
-  http: async (p, emit) => { if (!lan(p.ip) || !/^(boardlink|blink)$/.test(p.path)) throw Error("Only boards on your own network"); const r = await fetch(`http://${p.ip}/${p.path}`, { signal: AbortSignal.timeout(5000), redirect: "error" }); emit("out", (await r.text()).slice(0, 5000)); },
-  models: async (p, emit) => emit("out", await (await fetch("http://127.0.0.1:11434/api/tags", { signal: AbortSignal.timeout(3000) })).text()),
-  chat: async (p, emit, handle) => { const c = new AbortController(); handle({ write() { }, end() { }, kill: () => c.abort() }); const r = await fetch("http://127.0.0.1:11434/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: String(p.body), signal: c.signal }), dec = new TextDecoder(); for await (const b of r.body) emit("out", dec.decode(b, { stream: true })); }
+  http: async (p, emit) => { if (!lan(p.ip) || !/^(boardlink|blink)$/.test(p.path)) throw Error("Only boards on your own network"); const r = await fetch(`http://${p.ip}/${p.path}`, { signal: AbortSignal.timeout(5000), redirect: "error" }); emit("out", (await r.text()).slice(0, 5000)); }
 };
 module.exports = { HELPERS, isPort, lan, serialIo };

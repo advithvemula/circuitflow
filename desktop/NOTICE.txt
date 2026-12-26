@@ -6,3 +6,6 @@ serialport, MIT. https://github.com/serialport/node-serialport
 ssh2, MIT. https://github.com/mscdex/ssh2
 qrcode-generator, MIT. https://github.com/kazuhikoarase/qrcode-generator
 Board lists use names, USB IDs and specs from the Arduino, Espressif, STM32duino, arduino-pico, PlatformIO, CircuitPython, MicroPython and Armbian projects.
+
+Flow, the AI inside CircuitFlow, was made for this app. Its word meanings are a small, reduced part of
+the word vectors in en_core_web_md, copyright (c) Explosion, MIT License: https://github.com/explosion/spacy-models

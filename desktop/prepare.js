@@ -1,7 +1,7 @@
 // Copies the shared pages from ../public and downloads the Arduino build tool for each target. Every download is checked against Arduino's published checksums.
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), { execFileSync } = require("child_process");
 const VER = "1.1.1", SITE = path.join(__dirname, "..", "public"), WWW = path.join(__dirname, "www"), BIN = path.join(__dirname, "bin");
-const PAGES = ["index.html", "app.js", "boards.js", "kit.js", "link.js", "reader.js", "qrcode.js", "all.json", "simulator.html", "desk.jpg", "ad-robot.jpg", "ad-circuit.jpg", "ad-arm.jpg", "icon-192.png"];
+const PAGES = ["index.html", "app.js", "boards.js", "kit.js", "know.js", "flownet.js", "flow.js", "link.js", "reader.js", "qrcode.js", "all.json", "simulator.html", "desk.jpg", "ad-robot.jpg", "ad-circuit.jpg", "ad-arm.jpg", "icon-192.png"];
 const TOOLS = { win32: [["win-x64", "Windows_64bit.zip"]], darwin: [["mac-arm64", "macOS_ARM64.tar.gz"], ["mac-x64", "macOS_64bit.tar.gz"]], linux: [["linux-x64", "Linux_64bit.tar.gz"], ["linux-arm64", "Linux_ARM64.tar.gz"]] }[process.platform];
 (async () => {
   fs.rmSync(WWW, { recursive: true, force: true }); fs.mkdirSync(WWW, { recursive: true }); for (const f of PAGES) fs.copyFileSync(path.join(SITE, f), path.join(WWW, f));

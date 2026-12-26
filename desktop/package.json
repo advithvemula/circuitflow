@@ -1,5 +1,5 @@
 {
-  "name": "circuitflow", "productName": "CircuitFlow", "version": "1.0.0", "private": true,
+  "name": "circuitflow", "productName": "CircuitFlow", "version": "1.1.0", "private": true,
   "description": "Identify clone development boards, wire parts, write code and learn electronics.",
   "homepage": "https://circuitflow.onrender.com", "author": { "name": "CircuitFlow", "email": "noreply@circuitflow.onrender.com" }, "main": "main.js",
   "scripts": { "prepare-app": "node prepare.js", "start": "node prepare.js && electron .", "dist": "electron-builder --publish never" },
