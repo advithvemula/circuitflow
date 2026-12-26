@@ -5,6 +5,7 @@ Electron, MIT. https://github.com/electron/electron
 serialport, MIT. https://github.com/serialport/node-serialport
 ssh2, MIT. https://github.com/mscdex/ssh2
 qrcode-generator, MIT. https://github.com/kazuhikoarase/qrcode-generator
+three.js, MIT, copyright 2010-2026 three.js authors. https://github.com/mrdoob/three.js
 Board lists use names, USB IDs and specs from the Arduino, Espressif, STM32duino, arduino-pico, PlatformIO, CircuitPython, MicroPython and Armbian projects.
 
 Flow, the AI inside CircuitFlow, was made for this app. Its word meanings are a small, reduced part of
