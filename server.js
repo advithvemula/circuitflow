@@ -1,14 +1,14 @@
 // CircuitFlow web server: serves the preview site and a small board search API. No packages needed.
 const http = require("http"), fs = require("fs"), path = require("path"), zlib = require("zlib");
 const ROOT = path.join(__dirname, "public"), PORT = process.env.PORT || 3000;
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".jpg": "image/jpeg", ".png": "image/png", ".webmanifest": "application/manifest+json" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".webmanifest": "application/manifest+json" };
 
 // Every file is read once at start, so a request can only ever reach a file in this list
 const FILES = new Map();
 for (const name of fs.readdirSync(ROOT)) {
   const ext = path.extname(name); if (!TYPES[ext]) continue;
   const body = fs.readFileSync(path.join(ROOT, name)), tag = '"' + require("crypto").createHash("sha1").update(body).digest("hex").slice(0, 16) + '"';
-  FILES.set("/" + name, { body, gz: /jpg|png/.test(ext) ? null : zlib.gzipSync(body), type: TYPES[ext], tag });
+  FILES.set("/" + name, { body, gz: /jpg|png|webp/.test(ext) ? null : zlib.gzipSync(body), type: TYPES[ext], tag });
 }
 FILES.set("/", FILES.get("/index.html"));
 FILES.set("/mobile", FILES.get("/mobile.html")); FILES.set("/download", FILES.get("/download.html"));
