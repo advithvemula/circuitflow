@@ -188,7 +188,7 @@ button.pin{background:var(--c);color:#fff;border-radius:0 10px 10px 0;min-height
 dialog{border:0;border-radius:24px;background:var(--panel);color:var(--ink);max-width:min(520px,92vw);padding:24px}dialog::backdrop{background:#0b1220b3}
 </style>
 <aside id="v-tutor" hidden aria-label="Hardware tutor"><header><button id="back" aria-label="Close the tutor"><svg class="i" viewBox="0 0 24 24"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button><div style="flex:1"><p class="eye">CircuitFlow AI</p><h2 style="margin:0">Hardware tutor</h2></div><span id="ready" class="tag"><span class="dot"></span>Ready</span></header>
-<div style="padding:12px 14px 0"><select id="engine" aria-label="Which AI answers"><option value="claude">AI: Claude</option></select></div>
+<div style="padding:12px 14px 0" hidden><select id="engine" aria-label="Which AI answers"><option value="flow">AI: Flow (built in, works offline)</option></select></div>
 <div class="talk" id="agTalk"></div><div id="ok" hidden><p id="okT" style="font-weight:600"></p><div class="row"><button id="okY" class="go">Yes, upload</button><button id="okN">Not now</button></div></div>
 <form class="send" id="agForm"><textarea id="agQ" aria-label="Ask the tutor" placeholder="Explain this starter sketch and suggest a safe next step."></textarea><button class="go up" id="agGo" aria-label="Ask"></button></form></aside>
 <dialog id="pick" aria-labelledby="pickH" style="width:min(640px,94vw)"><div class="hd" style="margin-bottom:12px"><h2 id="pickH" style="margin:0;flex:1"></h2><button id="pickX" type="button">Close</button></div><input id="pickQ" placeholder="Name, maker or chip" aria-label="Search boards"><div id="pickL" class="plist" style="height:52vh;overflow:auto;margin-top:12px;align-content:start"></div></dialog>
@@ -198,6 +198,9 @@ dialog{border:0;border-radius:24px;background:var(--panel);color:var(--ink);max-
 <script src="reader.js"></script>
 <script src="link.js"></script>
 <script src="kit.js"></script>
+<script src="know.js"></script>
+<script src="flownet.js"></script>
+<script src="flow.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
