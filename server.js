@@ -10,7 +10,7 @@ for (const name of fs.readdirSync(ROOT)) {
   const body = fs.readFileSync(path.join(ROOT, name)), tag = '"' + require("crypto").createHash("sha1").update(body).digest("hex").slice(0, 16) + '"';
   FILES.set("/" + name, { body, gz: /jpg|png|webp/.test(ext) ? null : zlib.gzipSync(body), type: TYPES[ext], tag });
 }
-FILES.set("/", FILES.get("/index.html"));
+for (const n of ["index.html", "app.js", "reader.js", "link.js", "qrcode.js", "simulator.html", "ad-arm.jpg", "ad-circuit.jpg", "ad-robot.jpg"]) FILES.delete("/" + n); FILES.set("/", FILES.get("/download.html")); FILES.set("/index.html", FILES.get("/download.html")); // the computer app is only in the Windows installer
 FILES.set("/mobile", FILES.get("/mobile.html")); FILES.set("/download", FILES.get("/download.html"));
 
 const clean = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, "");
