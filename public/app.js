@@ -18,19 +18,16 @@ function ask({ h, p = "", input = null, yes = "OK", no = "Cancel" }) {
   });
 }
 
-/* ---------- board drawing ---------- */
-function art(b, text = true) {
-  const n = b.side, W = 470, H = 200, step = (W - 60) / n, wl = b.wl.startsWith("None") ? 0 : 1;
-  let pads = "";
-  for (let i = 0; i < n; i++) { const x = 44 + step * (i + .5); for (const y of [34, 166]) pads += `<circle cx="${x.toFixed(1)}" cy="${y}" r="${Math.min(6, step * .36).toFixed(1)}" fill="#e2ab2b"/><circle cx="${x.toFixed(1)}" cy="${y}" r="${Math.min(2.6, step * .16).toFixed(1)}" fill="#14070b"/>`; }
-  const usb = b.usb.startsWith("None") ? "" : `<rect x="4" y="76" width="54" height="48" rx="${b.kind === "mpu" ? 3 : 9}" fill="#c9c9ce"/><rect x="4" y="76" width="54" height="14" rx="7" fill="#f3f3f5"/><rect x="4" y="90" width="14" height="22" rx="4" fill="#4a4a50"/>`;
-  const chip = wl && b.kind === "mcu"
-    ? `<rect x="270" y="56" width="172" height="88" rx="4" fill="#23232a"/><rect x="278" y="62" width="112" height="76" rx="5" fill="#d3d3d8"/><rect x="278" y="62" width="112" height="16" rx="5" fill="#f1f1f4"/><path d="M400 66h32v14h-32v14h32v14h-32v14h32v12" fill="none" stroke="#e2ab2b" stroke-width="4"/>`
-    : `<rect x="262" y="58" width="112" height="84" rx="4" fill="#1b1b20"/><rect x="262" y="58" width="112" height="9" rx="4" fill="#4b4b53"/><circle cx="274" cy="78" r="5" fill="#4b4b53"/>`;
-  const short = esc(b.chip.split(/[ ,(]/)[0]);
-  const t = text ? `<text x="${wl && b.kind === "mcu" ? 334 : 318}" y="110" text-anchor="middle" font-family="Consolas,monospace" font-weight="700" font-size="${short.length > 10 ? 14 : 17}" fill="${wl && b.kind === "mcu" ? "#14070b" : "#fff"}">${short}</text>` : "";
-  return `<svg viewBox="0 0 ${W + 10} ${H + 10}" role="img" aria-label="Drawing of a ${esc(b.n)}"><rect x="34" y="24" width="${W - 34}" height="${H - 28}" rx="12" fill="#14070b" opacity=".35"/><rect x="26" y="14" width="${W - 34}" height="${H - 28}" rx="12" fill="${b.col}"/><rect x="26" y="14" width="${W - 34}" height="5" rx="2.5" fill="#fff" opacity=".28"/>${pads}<path d="M150 90h40l16-20h50M150 104h106M150 118h40l16 14h50" stroke="#fff" opacity=".25" stroke-width="3" fill="none"/>${usb}<rect x="98" y="82" width="50" height="38" rx="3" fill="#1b1b20"/><rect x="98" y="82" width="50" height="6" fill="#4b4b53"/><rect x="180" y="126" width="22" height="16" rx="3" fill="#d3d3d8"/><circle cx="191" cy="134" r="5" fill="#14070b"/><rect x="180" y="58" width="16" height="10" rx="2" fill="#ff4d4d"/><rect x="204" y="58" width="16" height="10" rx="2" fill="#7dff9b"/>${chip}${t}</svg>`;
-}
+/* ---------- pictures and 3D (look.js) ---------- */
+const still = (id, html) => { const e = $(id); e.querySelector(":scope>.still")?.remove(); e.insertAdjacentHTML("beforeend", html); };
+const BLANK = { id: "x-none", n: "Unknown board", chip: "?", kind: "mcu", usb: "", volt: "", col: "#333a45", mystery: true }; let shown = null, v3 = null;
+function showBoard(b) { shown = b; still("stArt", Look.thumb(b, "still")); still("live3", Look.thumb(b, "still")); for (const i of ["stArt", "live3"]) $(i).setAttribute("aria-label", "3D picture of " + (b.mystery ? "a board that has not been read yet" : b.n) + ". Turn it with the arrow keys."); Look.board(b); Look.on(!S.demo); drawNote(); }
+function drawNote() { const b = shown, d3 = Look.state === "on"; if (!b) return; const k = b.good || b.mystery ? "" : Form.plan(b).kind; $("stNote").textContent = b.mystery ? "Its chip has not been read yet, so its look is unknown." : (b.good ? "" : k === "chip" ? "This is the bare chip, shown many times its real size. " : "Built from this board's name, chip and sockets. The real layout can differ. ") + (d3 ? k === "chip" ? "Press Take apart to see the silicon inside." : "Drag to turn it, or press a part to see what it does." : ""); }
+const liveSay = t => $("liveT").textContent = $("count").textContent = t;
+// The board and the editor glow while a build runs, and show how it ended
+let glowT = 0; const jobGlow = m => { Look.event(m); const e = document.querySelector(".sk"); e.dataset.job = m; clearTimeout(glowT); if (m === "ok" || m === "bad") glowT = setTimeout(() => e.dataset.job = "", 3400); };
+// Volty's mood, and how long he talks
+const mood = (m, sec) => { if (!v3?.robot || v3.gone) return; v3.robot.set(m); if (sec) v3.robot.say(sec); if (m === "happy") setTimeout(() => mood("idle"), 3600); };
 
 /* ---------- running things on this computer ---------- */
 function run(cmd, args, { onOut, onErr, stdin, handle, child } = {}) {
@@ -175,11 +172,11 @@ function plan(d) {
 }
 async function readChip() {
   const d = S.cur, t = d && plan(d); if (!t || !portOk(d.com)) return; if (mon) await stopMon();
-  const b = $("readChip"); if (b) b.disabled = true; $("stMsg").textContent = "Asking the chip who it is...";
+  const b = $("readChip"); if (b) b.disabled = true; $("stMsg").textContent = "Asking the chip who it is..."; Look.event("compile");
   const steps = { esp: "Trying the ESP32 and ESP8266 language...", espusb: "Talking to the ESP32 chip...", avr: "Trying the Arduino Uno and Nano language...", avr2: "Trying the Arduino Mega language...", py: "Asking the board for its name...", stm: "Trying the STM32 language...", at: "Trying radio and modem modules..." };
   const r = await helper("probe", { port: d.com, try: t }, { onOut: c => { const m = /#(\w+)/.exec(c); if (m) $("stMsg").textContent = steps[m[1]] || ""; } });
-  if (b) b.disabled = false; if (S.cur !== d) return;
-  const line = r.out.split(/\r?\n/).find(l => l.startsWith("{")); let j = null; try { j = JSON.parse(line); } catch { }
+  if (b) b.disabled = false; if (S.cur !== d) return Look.event("idle");
+  const line = r.out.split(/\r?\n/).find(l => l.startsWith("{")); let j = null; try { j = JSON.parse(line); } catch { } Look.event(!j || ["error", "none"].includes(j.kind) ? "bad" : "ok");
   if (!j || j.kind === "error") { const m = j?.msg || r.err || ""; $("stMsg").textContent = /denied|permission/i.test(m) && desk?.native?.platform === "linux" ? "Linux has not given you access to USB boards. In a terminal run: sudo usermod -aG dialout $USER, then log out and in again." : /denied|lock|busy|failed to open/i.test(m) ? d.com + " is in use. Close Arduino IDE's serial monitor or any other program using it, then try again." : "Could not open the board. " + why(m); return; }
   if (j.kind === "none") { $("stMsg").textContent = t === "py" ? "The board is not running Python, so it cannot give more detail. Its USB name above is the best clue." : "The chip did not answer. Hold the BOOT button (ESP32) while you press Read the chip, or try another cable. For STM32, set the BOOT0 jumper to 1 and press reset first."; return; }
   S.probe = j; $("stMsg").textContent = "Chip read. Nothing was written to the board.";
@@ -249,14 +246,14 @@ function hub() {
 function drawHub() {
   const h = hub(), d = S.cur; $("stTitle").textContent = h.title; $("stSub").textContent = h.sub;
   $("stTag").textContent = S.demo ? "Sample board, nothing is connected" : d.kind === "wifi" || d.kind === "linux" ? "Connected by network" : d.kind === "bt" || d.kind === "ble" ? "Found by Bluetooth" : "Connected by USB";
-  $("stArt").innerHTML = art(h.known ? h.b : { ...h.b, chip: "?", wl: "None", kind: "mpu", col: "#333a45", n: "board that has not been read yet" });
+  showBoard(h.known ? h.b : BLANK);
   $("spec").innerHTML = h.rows.map(([k, v, m]) => `<tr><td>${esc(k)}</td><td>${esc(v)}${m ? "" : " <b>(usual)</b>"}</td></tr>`).join("");
   $("verdict").innerHTML = `<p class="big">${esc(h.head)}</p><ul>${h.notes.map(n => typeof n === "string" ? `<li>${esc(n)}</li>` : `<li>${esc(n.t)} <a href="${esc(n.a)}" target="_blank" rel="noopener">${esc(n.l || "Open the driver page")}</a></li>`).join("")}</ul>`;
   const fam = b => b.chip.split(/[ ,(]/)[0].replace(/-S$/, ""), me = h.b;
   let g = BOARDS.filter(b => fam(b) === fam(me) || (/328/.test(b.chip) && /328/.test(me.chip)) || (me.kind === "mpu" && b.kind === "mpu")); if (!S.demo && !S.probe && d.kind === "usb" && d.d.usb?.[2] === "bridge") g = ["uno", "nano", "mega", "esp32", "nodemcu", "d1mini"].map(boardById);
   if (d?.d?.cand?.length && d.d.usb?.[3]?.[1] === "-") g = d.d.cand.slice(0, 14);
   if (!g.includes(me)) g.unshift(me);
-  $("guess").innerHTML = g.map(b => `<button data-b="${b.id}" aria-pressed="${h.known && b === me}">${esc(b.n)}</button>`).join("") + `<button class="go" data-search="1">Search every board</button>`;
+  $("guess").innerHTML = g.map(b => `<button class="look" data-b="${b.id}" aria-pressed="${h.known && b === me}">${Look.thumb(b)}<span>${esc(b.n)}</span></button>`).join("") + `<button class="go" data-search="1">Search every board</button>`;
   const btn = []; if (d && plan(d)) btn.push(`<button class="go" id="readChip">${plan(d) === "py" ? "Ask the board its name" : S.probe ? "Read the chip again" : "Read the chip"}</button><span>${plan(d) === "py" ? "This pauses a Python program for a moment." : "This restarts the board. Your program stays on it."}</span>`);
   if (d?.info) btn.push(`<button class="go" id="blinkIt">Blink its light</button><button id="again">Refresh</button>`);
   if (d?.kind === "ble") btn.push(`<button class="go" id="bleRead">Read its details</button>`);
@@ -270,11 +267,11 @@ $("stBtns").onclick = async e => {
   if (id === "askHub") { tutor(true); $("agQ").value = "Tell me what this board is good for and how to start with it."; $("agQ").focus(); }
 };
 async function pickBoard() {
-  const d = $("pick"), draw = () => { const q = $("pickQ").value, L = q.trim() ? searchBoards(q, 60) : BOARDS; $("pickL").innerHTML = L.map(b => `<button type="button" data-p="${esc(b.id)}"><b>${esc(b.n)}</b><br>${esc([b.maker, b.chip, b.kind === "mpu" ? "Linux, no Arduino upload" : b.f ? "upload ready" : "recognised, no upload"].filter(Boolean).join(", "))}</button>`).join("") || "<p>No board has that name. Try the chip, such as ESP32-S3 or STM32F401.</p>"; };
+  const d = $("pick"), draw = () => { const q = $("pickQ").value, L = q.trim() ? searchBoards(q, 60) : BOARDS; $("pickL").innerHTML = L.map(b => `<button type="button" class="pb" data-p="${esc(b.id)}">${Look.thumb(b)}<span><b>${esc(b.n)}</b><br>${esc([b.maker, b.chip, b.kind === "mpu" ? "Linux, no Arduino upload" : b.f ? "upload ready" : "recognised, no upload"].filter(Boolean).join(", "))}</span></button>`).join("") || "<p>No board has that name. Try the chip, such as ESP32-S3 or STM32F401.</p>"; };
   $("pickH").textContent = "Search " + total() + " boards and chips"; $("pickQ").value = ""; draw(); d.showModal(); $("pickQ").focus(); $("pickQ").oninput = draw;
   return new Promise(res => { let v = null; $("pickL").onclick = e => { const b = e.target.closest("[data-p]"); if (b) { v = b.dataset.p; d.close(); } }; $("pickX").onclick = () => d.close(); d.onclose = () => res(v); });
 }
-$("guess").onclick = async e => { const b = e.target.dataset.search ? await pickBoard() : e.target.dataset.b; if (b) { S.boardId = b; S.picked = true; if (S.demo) store.set("board", b); drawHub(); drawTarget(); } };
+$("guess").onclick = async e => { const q = e.target.closest("button")?.dataset, b = !q ? null : q.search ? await pickBoard() : q.b; if (b) { S.boardId = b; S.picked = true; if (S.demo) store.set("board", b); drawHub(); drawTarget(); } };
 $("devs").onclick = e => { const b = e.target.closest(".dev"); if (b) select(S.devs[+b.dataset.i]); };
 $("usbScan").onclick = scanUsb; $("wifiScan").onclick = scanWifi; $("bleScan").onclick = scanBle;
 $("ipAdd").onclick = async () => { const ip = $("ip").value.trim(); if (!okIp(ip)) { $("scanMsg").textContent = "Type an address like 192.168.1.50."; return; } if (!needDesk()) return; $("scanMsg").textContent = "Asking " + ip + "..."; const d = await wifiDev(ip, ""); if (!d.info) { $("scanMsg").textContent = "Nothing at " + ip + " is running the info link."; return; } S.devs = S.devs.filter(x => x.ip !== ip).concat(d); $("scanMsg").textContent = ""; select(d); };
@@ -323,18 +320,21 @@ $("findForm").onsubmit = async e => {
     const own = useFlow() && Flow.find(findTurns.filter(t => t.role === "user").map(t => t.content)), t = own ? JSON.stringify(own) : await ai([{ role: "user", content: "You help people choose low-cost and clone development boards. Prefer this list. If another real board fits clearly better, or the person names one, give its exact name in \"id\". List (id | name | chip | speed | flash | memory | voltage | pins | wireless | level | cost | good for):\n" + lean + "\nReply with only JSON: {\"say\":\"one or two plain sentences, or a short question if you need to know more\",\"picks\":[{\"id\":\"esp32\",\"why\":\"one sentence tied to the project\",\"check\":\"one thing to check when buying a clone\",\"also\":\"other parts needed, short\"}]}. Give 1 to 3 picks, best first. If mains electricity is involved, tell them in \"say\" to use a ready-made certified smart relay or plug. Never invent prices. Write in the language the person uses." }, ...findTurns]);
     const j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); findTurns.push({ role: "assistant", content: t }); findTurns = findTurns.slice(-8); while (findTurns[0]?.role === "assistant") findTurns.shift();
     const find = i => BOARDS.find(b => b.id === i) || DB.get(i) || byName(i) || byName(i, true), picks = (j.picks || []).map(p => ({ ...p, b: find(String(p.id || "")) })).filter(p => p.b);
-    $("findOut").innerHTML = `<div class="pick"><p class="big">${md(j.say)}</p></div><div class="cards">` + picks.map((p, i) => { const b = p.b; return `<div class="card">${art(b, false)}<h3>${i ? "" : "Best match: "}${esc(b.n)}</h3><p>${esc(p.why)}</p><p><b>Check:</b> ${esc(p.check)}</p>${p.also ? `<p><b>Also get:</b> ${esc(p.also)}</p>` : ""}<button data-use="${b.id}">See its specs</button></div>`; }).join("") + "</div>";
+    $("findOut").innerHTML = `<div class="pick"><p class="big">${md(j.say)}</p></div><div class="cards">` + picks.map((p, i) => { const b = p.b; return `<div class="card">${Look.thumb(b)}<h3>${i ? "" : "Best match: "}${esc(b.n)}</h3><p>${esc(p.why)}</p><p><b>Check:</b> ${esc(p.check)}</p>${p.also ? `<p><b>Also get:</b> ${esc(p.also)}</p>` : ""}<button data-use="${b.id}">See it in 3D</button></div>`; }).join("") + "</div>";
     $("findQ").value = ""; $("findQ").placeholder = "Add a detail, such as: it must run on a battery";
   } catch (x) { findTurns.pop(); $("findOut").innerHTML = `<p class="big" style="margin-top:18px">${esc(x instanceof SyntaxError ? "The AI's answer was not readable. Please ask again." : aiWhy(x))} The list below still works without AI.</p>`; }
   btn.disabled = false;
 };
+let cardL = [], cardN = 0, everyB = null; const isChip = b => !b.good && b.kind === "mcu" && Form.plan(b).kind === "chip";
+const cardOf = b => b.good ? `<div class="card">${Look.thumb(b)}<h3>${esc(b.n)}</h3><p>${esc(b.chip)}, ${esc(b.speed)}</p><p>${esc(b.flash)} flash, ${esc(b.ram)} memory</p><p><b>${b.lvl}. ${COST[b.cost]}.</b> Good for ${esc(b.good)}.</p><button data-use="${b.id}">See it in 3D</button></div>`
+  : `<div class="card">${Look.thumb(b)}<h3>${esc(b.n)}</h3><p>${esc([b.maker, nrm(b.chip) !== nrm(b.n) && b.chip, b.speed, b.flash && b.flash + " flash"].filter(Boolean).join(", "))}</p>${b.about ? `<p>${esc(b.about)}</p>` : ""}<button data-use="${esc(b.id)}">See it in 3D</button></div>`;
 function drawCards() {
-  const t = $("fText").value.toLowerCase(), w = $("fWl").value, k = $("fKind").value, l = $("fLvl").value;
-  const L = BOARDS.filter(b => (!t || (b.n + b.chip + b.good + b.wl).toLowerCase().includes(t)) && (!w || (b.wl.includes(w) && !b.wl.startsWith("None") && !b.wl.includes("no " + w))) && (!k || b.kind === k) && (!l || b.lvl === l));
-  $("allH").textContent = "All " + total() + " boards and chips"; const more = t ? searchBoards(t, 90).filter(b => !b.good && (!w || b.wl.includes(w)) && (!k || b.kind === k) && !l) : [];
-  $("more").innerHTML = more.map(b => `<button data-use="${esc(b.id)}"><b>${esc(b.n)}</b><br>${esc([b.maker, b.chip, b.flash && b.flash + " flash", b.wl !== "None" && b.wl].filter(Boolean).join(", "))}</button>`).join(""); $("moreP").textContent = t ? (more.length ? "More matches" : "") : "Showing " + BOARDS.length + " popular boards. Type a name, maker or chip to search the rest.";
-  $("cards").innerHTML = L.map(b => `<div class="card">${art(b, false)}<h3>${esc(b.n)}</h3><p>${esc(b.chip)}, ${esc(b.speed)}</p><p>${esc(b.flash)} flash, ${esc(b.ram)} memory</p><p><b>${b.lvl}. ${COST[b.cost]}.</b> Good for ${esc(b.good)}.</p><button data-use="${b.id}">See its specs</button></div>`).join("") || (more.length ? "" : "<p>No board matches. Clear a filter or try the chip name.</p>");
+  const t = $("fText").value.trim(), w = $("fWl").value, k = $("fKind").value, l = $("fLvl").value, by = (a, b) => a.n.localeCompare(b.n, "en", { numeric: true });
+  if (!everyB || everyB.size !== DB.size) { const A = [...DB.values()]; everyB = { size: DB.size, L: [...BOARDS, ...A.filter(b => b.kind === "mcu" && !isChip(b)).sort(by), ...A.filter(b => b.kind === "mpu").sort(by), ...A.filter(isChip).sort(by)] }; }
+  cardL = (t ? searchBoards(t, 5000) : everyB.L).filter(b => (!w || (b.wl.includes(w) && !b.wl.startsWith("None") && !b.wl.includes("no " + w))) && (!k || (k === "chip" ? isChip(b) : b.kind === k && !isChip(b))) && (!l || b.lvl === l)); cardN = 0; $("cards").innerHTML = ""; $("allH").textContent = "All " + total() + " boards and chips in 3D"; moreCards();
 }
+function moreCards() { const N = cardL.slice(cardN, cardN + 24); cardN += N.length; $("cards").insertAdjacentHTML("beforeend", N.map(cardOf).join("")); $("moreP").textContent = cardL.length ? "Showing " + cardN.toLocaleString("en-IN") + " of " + cardL.length.toLocaleString("en-IN") + (cardN < cardL.length ? ". Scroll down for more." : ".") : "No board matches. Clear a filter or try the chip name."; }
+new IntersectionObserver(L => { if (L[0].isIntersecting && cardN < cardL.length) moreCards(); }, { rootMargin: "700px" }).observe($("moreP"));
 for (const i of ["fText", "fWl", "fKind", "fLvl"]) $(i).oninput = drawCards;
 $("v-find").addEventListener("click", e => { const u = e.target.closest("[data-use]")?.dataset.use; if (u) { S.demo = true; S.cur = null; S.probe = null; S.boardId = u; store.set("board", u); drawDevs(); drawHub(); drawTarget(); show("board"); scrollTo(0, 0); } });
 
@@ -377,7 +377,7 @@ async function build({ upload = false, code = $("src").value, name = $("name").v
   const net = S.cur?.kind === "wifi" && S.cur.ota ? S.cur.ip : ""; const port = net || S.cur?.com || (S.cur?.kind === "drive" && /RP2/.test(S.cur.v.info) ? "UF2_Board" : ""); if (upload && (!port || ["bt", "ble"].includes(S.cur.kind))) return { ok: false, text: "No board is ready for upload. On Home, press Add board and choose one connected by USB or marked ready for wireless upload." };
   name = clean(name); const f = fqbn(); if (!f) return { ok: false, text: "This app has no upload setting for " + target().n + ". Use the maker's tool, PlatformIO, or pick a matching board." };
   let pass = ""; if (upload && net) { if (!/ArduinoOTA/.test(code) && !await ask({ h: "Lose the wireless link?", p: "This sketch has no ArduinoOTA part. After uploading it, the board can only be programmed by cable again.", yes: "Upload anyway" })) return { ok: false, text: "Stopped. Add the wireless parts from the Wireless info link template." }; pass = await ask({ h: "Upload password", p: "Type the upload password set in the sketch now on the board. Leave it empty if there is none. It is not saved.", input: "password", yes: "Upload" }); if (pass === null) return { ok: false, text: "Stopped." }; }
-  job = { running: true, start: logs.b.length }; let res = { ok: false, text: "" }; setTab("b"); for (const i of ["up", "check"]) busy(i, true); $("stop").hidden = false; logs.b = ""; log("");
+  job = { running: true, start: logs.b.length }; let res = { ok: false, text: "" }; setTab("b"); for (const i of ["up", "check"]) busy(i, true); $("stop").hidden = false; logs.b = ""; log(""); jobGlow("compile"); liveSay("Checking the code...");
   try {
     if (!await findCli()) throw Error("Arduino IDE 2 was not found. Install it from arduino.cc/en/software, then try again. This app uses its build tools.");
     const dir = J(base(), ...(kid ? [kid === true ? "kids" : kid] : []), name), file = J(dir, name + ".ino");
@@ -389,10 +389,11 @@ async function build({ upload = false, code = $("src").value, name = $("name").v
       const x = url ? ["--additional-urls", url] : []; log("Getting " + core + "...\n"); await cliRun(["core", "update-index", ...x]); const r = await cliRun(["core", "install", core, ...x]); if (r.code !== 0) throw Error("The board package did not install.");
     }
     const was = !!mon; if (upload && pyc) await pyClose(); if (upload && mon) await stopMon(); log((upload ? "Building and uploading " : "Checking ") + name + " for " + target().n + "...\n");
-    const r = await cliRun(["compile", ...(upload && !net ? ["--upload", "-p", port] : []), "--fqbn", f, dir]); if (net && upload && r.code === 0) { const w = await cliRun(["upload", "-p", net, "--protocol", "network", "--fqbn", f, "--upload-field", "password=" + pass, dir]); r.code = w.code; r.err += w.out + w.err; } res.ok = r.code === 0; res.text = res.ok ? (upload ? "Uploaded. The new program is running." : "The code is good.") : job.stopped ? "Stopped." : explain(r.out + r.err, upload);
+    let sent = false; const send = () => { if (!sent) { sent = true; jobGlow("upload"); liveSay("Sending it to the board..."); } }, see = t => { log(t); if (upload && /Sketch uses|esptool|avrdude|Writing at/i.test(t)) send(); };
+    const r = await cliRun(["compile", ...(upload && !net ? ["--upload", "-p", port] : []), "--fqbn", f, dir], { onOut: see, onErr: see }); if (net && upload && r.code === 0) { send(); const w = await cliRun(["upload", "-p", net, "--protocol", "network", "--fqbn", f, "--upload-field", "password=" + pass, dir]); r.code = w.code; r.err += w.out + w.err; } res.ok = r.code === 0; res.text = res.ok ? (upload ? "Uploaded. The new program is running." : "The code is good.") : job.stopped ? "Stopped." : explain(r.out + r.err, upload);
     if (res.ok && upload) tell(onUpload, name); if (upload && was && !kid) setTimeout(startMon, 1500);
   } catch (e) { res.text = why(e.message || String(e)); }
-  log("\n" + res.text + "\n"); job = { running: false, ok: res.ok, text: res.text }; for (const i of ["up", "check"]) busy(i, false); $("stop").hidden = true; return res;
+  jobGlow(res.ok ? "ok" : job.stopped ? "idle" : "bad"); liveSay(res.text); log("\n" + res.text + "\n"); job = { running: false, ok: res.ok, text: res.text }; for (const i of ["up", "check"]) busy(i, false); $("stop").hidden = true; return res;
 }
 function explain(t, up) {
   if (/No such file or directory/.test(t) && /fatal error/.test(t)) { const h = (/fatal error: ([^\s:]+)/.exec(t) || [])[1] || ""; $("libQ").value = h; $("libBox").open = true; return "A library is missing: " + (h || "see above") + ". Press Find under Libraries to add it."; }
@@ -478,27 +479,30 @@ $("agQ").onkeydown = $("kQ").onkeydown = e => { if (e.key === "Enter" && !e.shif
 say("agTalk", "", "Hi, maker. I can help you choose a board, explain code, or turn an idea into a safe build plan. I can also write and check your sketch, and upload it after you say yes.");
 
 /* ---------- kids ---------- */
-const mpic = c => `<svg viewBox="0 0 200 90"><rect width="200" height="90" rx="10" fill="${c}"/><circle cx="100" cy="40" r="25" fill="#fff" opacity=".3"/><path d="M84 52V34a16 16 0 0 1 32 0v18z" fill="#fff"/><path d="M78 52h44v8H78z" fill="#fff"/><path d="M90 60v26M110 60v18" stroke="#14070b" stroke-width="5"/></svg>`;
-$("mis").innerHTML = M.map((m, i) => `<button data-m="${i}">${mpic(m.c)}${m.n}<br><span style="font-weight:500">${m.d}</span></button>`).join("");
+// What each mission looks like in 3D: the parts, and the wires as [label, pin number in b.p]
+const MIS3 = [null, ["traffic", [["Red", 0], ["Yellow", 1], ["Green", 2], ["All short legs"]]], ["ledbutton", [["LED", 0], ["Button", 3], ["GND"]]], ["buzzer", [["Long leg (+)", 0], ["Short leg (-)"]]], ["ledbutton", [["LED", 0], ["Button", 3], ["GND"]]]];
+const tint = c => `background:color-mix(in srgb,${c} 30%,var(--panel))`;
+$("mis").innerHTML = M.map((m, i) => `<button data-m="${i}"><span class="pic" style="${tint(m.c)}">${Look.scene(i)}</span>${m.n}<br><span style="font-weight:500">${m.d}</span></button>`).join("");
 let mission = null;
 $("mis").onclick = e => { const b = e.target.closest("[data-m]"); if (b) openMis(M[+b.dataset.m]); };
 function openMis(m) {
-  mission = m; const b = target(); $("misAll").hidden = true; const x = $("mis1"); x.hidden = false;
-  x.innerHTML = `<button id="mBack">All missions</button><h2 style="margin-top:16px;font-size:30px">${m.n}</h2><p><b>You need:</b> ${m.parts}</p><ol>${m.s.map(s => `<li>${esc(fill(s, b))}</li>`).join("")}</ol><p>Pins are for the ${esc(b.n)}.${b.sure === false ? " Ask a grown-up to check that these pin numbers are printed on your board." : ""}</p><label for="mCode"><b>The code</b></label><textarea id="mCode" spellcheck="false" style="height:260px;font:16px/1.5 Consolas,monospace;background:#303030;color:#fff;white-space:pre">${esc(fill(m.k, b))}</textarea><div class="row" style="margin-top:12px"><button class="go" id="mSend">Send to my board</button><button id="mFind">Find my board</button></div><p id="mMsg" role="status" style="margin-top:12px"></p>`;
-  $("mBack").onclick = () => { x.hidden = true; $("misAll").hidden = false; mission = null; };
+  mission = m; const b = target(), at3 = M.indexOf(m), W = MIS3[at3]; $("misAll").hidden = true; const x = $("mis1"); x.hidden = false;
+  x.innerHTML = `<button id="mBack">All missions</button><h2 style="margin-top:16px;font-size:30px">${m.n}</h2><div id="mis3" class="g3 turn" style="${tint(m.c)}">${at3 < 0 ? Look.thumb(b, "still") : Look.scene(at3, "still")}</div><p><b>You need:</b> ${m.parts}</p><ol>${m.s.map(s => `<li>${esc(fill(s, b))}</li>`).join("")}</ol><p>Pins are for the ${esc(b.n)}.${b.sure === false ? " Ask a grown-up to check that these pin numbers are printed on your board." : ""}</p><label for="mCode"><b>The code</b></label><textarea id="mCode" spellcheck="false" style="height:260px;font:16px/1.5 Consolas,monospace;background:#303030;color:#fff;white-space:pre">${esc(fill(m.k, b))}</textarea><div class="row" style="margin-top:12px"><button class="go" id="mSend">Send to my board</button><button id="mFind">Find my board</button></div><p id="mMsg" role="status" style="margin-top:12px"></p>`;
+  if (W && b.kind === "mcu") Look.mount("wiring", $("mis3"), {}, (v, h) => Look.wire(h, b, W[0], W[1].map(([l, p]) => p === undefined ? [l, "GND", null] : [l, pinName(b, b.p[p]), b.p[p]]))); else if (b.good) Look.mount("viewer", $("mis3"), { plain: true });
+  $("mBack").onclick = () => { x.hidden = true; x.innerHTML = ""; Look.tidy(); $("misAll").hidden = false; mission = null; };
   $("mFind").onclick = async () => { const msg = $("mMsg"); if (!desk && !web) return msg.textContent = "Ask a grown-up to install the app first."; msg.textContent = "Looking..."; await scanUsb(); if (S.cur && plan(S.cur)) { await readChip(); } const got = S.cur?.com; openMis(m); $("mMsg").textContent = got ? "Found it! Your board is on " + S.cur.com + "." : "I can't see a board yet. Try a different cable."; };
-  $("mSend").onclick = async () => { const msg = $("mMsg"); if (!kidMay("up")) return msg.textContent = "Your grown-up has turned off sending code. Ask them to help."; $("mSend").disabled = true; msg.textContent = "Sending your code. This can take a few minutes the first time..."; const r = await build({ upload: true, kid: true, code: $("mCode").value, name: m.n.toLowerCase().replace(/\W+/g, "-") }); msg.textContent = r.ok ? "It worked! Look at your board." : "Not yet. " + r.text; if (r.ok) tell(onKid, m); $("mSend").disabled = false; };
+  $("mSend").onclick = async () => { const msg = $("mMsg"); if (!kidMay("up")) return msg.textContent = "Your grown-up has turned off sending code. Ask them to help."; $("mSend").disabled = true; msg.textContent = "Sending your code. This can take a few minutes the first time..."; const r = await build({ upload: true, kid: true, code: $("mCode").value, name: m.n.toLowerCase().replace(/\W+/g, "-") }); msg.textContent = r.ok ? "It worked! Look at your board." : "Not yet. " + r.text; if (r.ok) { mood("happy"); tell(onKid, m); } $("mSend").disabled = false; };
 }
 let kTurns = [], kCtl = null;
 const KID = "You are Volty, a cheerful little robot who helps children aged about 7 to 13 learn electronics and coding with small boards. Rules: use short sentences and easy words, at most about 90 words, and explain any new word. Talk only about electronics, coding, robots, science and maths; for other topics, kindly bring the chat back to building. Only suggest projects that run from USB or small AA or AAA batteries, using LEDs, buttons, buzzers, small motors and sensors. Never help with wall-socket electricity, opening chargers or appliances, soldering alone, lithium batteries, lasers, weapons, or anything hot or sharp without a grown-up: say it is dangerous and to ask a grown-up. Always say to unplug the board before changing wires when wiring comes up. Never ask for a name, school, address, photo or password, and if a child shares one, tell them to keep it private. If a child seems sad, scared or hurt, be kind and tell them to talk to a grown-up they trust right away. For homework-like questions, give a hint first. Never pretend to be human. Answer in the child's language.";
 $("kForm").onsubmit = async e => {
-  e.preventDefault(); if (!kidMay("ai")) return; if (kCtl) { kCtl.abort(); return; } const q = $("kQ").value.trim(); if (!q) return; $("kQ").value = ""; say("kTalk", "me", q); kTurns.push({ role: "user", content: q }); const m = say("kTalk", "", "Beep boop, thinking..."); kCtl = new AbortController(); working("kGo", 1);
+  e.preventDefault(); if (!kidMay("ai")) return; if (kCtl) { kCtl.abort(); return; } const q = $("kQ").value.trim(); if (!q) return; $("kQ").value = ""; say("kTalk", "me", q); kTurns.push({ role: "user", content: q }); const m = say("kTalk", "", "Beep boop, thinking..."); kCtl = new AbortController(); working("kGo", 1); mood("think"); const speaks = t => mood("idle", Math.min(14, 1.5 + t.split(/\s+/).length / 3));
   if (useFlow()) {
-    await wait(300); const r = Flow.reply({ q, board: target(), code: mission ? $("mCode").value : "", mem: kmem, kid: true }); m.innerHTML = md(r.text); $("kTalk").scrollTop = 1e9; tell(onVolty, q, r.text); kTurns = []; kCtl = null; working("kGo", 0);
+    await wait(700); const r = Flow.reply({ q, board: target(), code: mission ? $("mCode").value : "", mem: kmem, kid: true }); m.innerHTML = md(r.text); $("kTalk").scrollTop = 1e9; speaks(r.text); tell(onVolty, q, r.text); kTurns = []; kCtl = null; working("kGo", 0);
     if (r.code && r.title) openMis({ n: r.title, c: "#0a66d0", parts: r.parts, s: ["Unplug the board first.", ...r.wires.map(([n, w]) => n + ": " + w.map(([l, p]) => l + " to " + p).join(", ") + "."), "Ask a grown-up to check, then plug in and send the code."], k: r.code }); else if (r.code && mission) $("mCode").value = r.code; return;
   }
-  try { const t = await ai([{ role: "user", content: KID + "\nTheir board: " + target().n + " (" + target().volt + " pins)." + (mission ? " They are doing the mission " + mission.n + ". Their code:\n" + $("mCode").value.slice(0, 3000) : "") }, ...kTurns], { signal: kCtl.signal, onText: t => { m.innerHTML = md(t); $("kTalk").scrollTop = 1e9; } }); m.innerHTML = md(t); tell(onVolty, q, t); kTurns.push({ role: "assistant", content: t }); kTurns = kTurns.slice(-10); while (kTurns[0]?.role === "assistant") kTurns.shift(); }
-  catch (x) { kTurns.pop(); m.innerHTML = md(x.code === "cancelled" ? "Okay, I stopped." : "My brain is not connected right now. Ask a grown-up to look. (" + aiWhy(x) + ")"); }
+  try { const t = await ai([{ role: "user", content: KID + "\nTheir board: " + target().n + " (" + target().volt + " pins)." + (mission ? " They are doing the mission " + mission.n + ". Their code:\n" + $("mCode").value.slice(0, 3000) : "") }, ...kTurns], { signal: kCtl.signal, onText: t => { m.innerHTML = md(t); $("kTalk").scrollTop = 1e9; } }); m.innerHTML = md(t); speaks(t); tell(onVolty, q, t); kTurns.push({ role: "assistant", content: t }); kTurns = kTurns.slice(-10); while (kTurns[0]?.role === "assistant") kTurns.shift(); }
+  catch (x) { mood("idle"); kTurns.pop(); m.innerHTML = md(x.code === "cancelled" ? "Okay, I stopped." : "My brain is not connected right now. Ask a grown-up to look. (" + aiWhy(x) + ")"); }
   kCtl = null; working("kGo", 0);
 };
 say("kTalk", "", "Hi, I'm Volty! I'm a robot, and I can explain lights, buttons, sensors and code. What should we build?");
@@ -603,12 +607,13 @@ $("pBoard").onclick = $("wBoard").onclick = async () => { const id = await pickB
 
 /* ---------- 3. wiring helper ---------- */
 $("wPart").innerHTML = PARTS.map(p => `<option value="${p.id}">${p.n}</option>`).join("");
-const VCOL = { GND: "gnd", "3V3": "pow" };
+const w3 = Look.mount("wiring", $("w3"), { onRow: i => { for (const r of $("wOut").querySelectorAll("[data-row]")) r.toggleAttribute("data-on", +r.dataset.row === i); } }, () => wire3());
+function wire3() { const b = target(), id = $("wPart").value, w = wire(PARTS.find(x => x.id === id), b); $("w3").hidden = !!w.err || Look.state !== "on"; $("wGuess").hidden = true; if (w.err) return; $("w3").setAttribute("aria-label", "3D picture of the wires. The list below says the same."); const g = Look.wire(w3, b, id, w.rows); if (g === null) $("w3").hidden = true; $("wGuess").hidden = g !== true; }
 function drawWire() {
-  const b = target(), p = PARTS.find(x => x.id === $("wPart").value), w = wire(p, b); $("wBoard").textContent = b.n; $("wUse").hidden = !!w.err;
-  if (w.err) { $("wOut").innerHTML = `<p class="big">${esc(w.err)}</p>`; return; } const H = 46, h = w.rows.length * H + 20;
-  $("wOut").innerHTML = `<div class="wires"><div class="wend"><b>${esc(p.n)}</b>${w.rows.map(r => `<span>${esc(r[0])}</span>`).join("")}</div><div class="wmid"><b>&nbsp;</b>${w.rows.map((r, i) => `<svg viewBox="0 0 100 10" preserveAspectRatio="none"><path d="M0 5H100" stroke="${/GND|ground/.test(r[1]) ? "#15171c" : /V/.test(r[1]) && r[2] === null ? "#c62828" : `var(--s${(i % 6) + 1})`}" stroke-width="5"/></svg>`).join("")}</div><div class="wend"><b>${esc(b.n)}</b>${w.rows.map(r => `<span class="to">${esc(r[1])}</span>`).join("")}</div></div>` + `<ul><li>Unplug the board before you touch any wires.</li>${w.notes.map(n => `<li>${esc(n)}</li>`).join("")}${w.libs.length ? `<li>The code needs ${w.libs.map(esc).join(" and ")}. The app can add ${w.libs.length > 1 ? "them" : "it"} for you.</li>` : ""}</ul>`;
+  const b = target(), p = PARTS.find(x => x.id === $("wPart").value), w = wire(p, b); $("wBoard").textContent = b.n; $("wUse").hidden = !!w.err; if (w.err) { $("wOut").innerHTML = `<p class="big" style="margin-top:18px">${esc(w.err)}</p>`; return wire3(); }
+  $("wOut").innerHTML = `<div class="wires"><div style="background:none;padding:0 18px"><b>${esc(p.n)}</b><span></span><b>${esc(b.n)}</b></div>${w.rows.map((r, i) => `<button data-row="${i}" style="--w:${/GND|ground/.test(r[1]) ? "light-dark(#15171c,#aeb8c6)" : /V/.test(r[1]) && r[2] === null ? "#d3261f" : `var(--s${(i % 6) + 1})`}"><span>${esc(r[0])}</span><i></i><b>${esc(r[1])}</b></button>`).join("")}</div>` + `<ul><li>Unplug the board before you touch any wires.</li>${w.notes.map(n => `<li>${esc(n)}</li>`).join("")}${w.libs.length ? `<li>The code needs ${w.libs.map(esc).join(" and ")}. The app can add ${w.libs.length > 1 ? "them" : "it"} for you.</li>` : ""}</ul>`; wire3();
 }
+$("wOut").onclick = e => { const r = e.target.closest("[data-row]"); if (r && w3.v) w3.v.row(+r.dataset.row, true); };
 $("wPart").onchange = drawWire;
 $("wUse").onclick = async () => { const p = PARTS.find(x => x.id === $("wPart").value), w = wire(p, target()); if (w.err) return; setCodeAndGo(w.code, p.id + "-test"); if (desk && w.libs.length && await ask({ h: "Add what the code needs?", p: "Install " + w.libs.join(" and ") + " from Arduino's library list.", yes: "Install" })) for (const l of w.libs) if (!(await addLib(l)).ok) break; };
 
@@ -731,7 +736,7 @@ $("bClear").onclick = () => { PG = { start: [], loop: [] }; into = "loop"; drawB
 $("bSend").onclick = async () => { if (!kidMay("up")) return $("bMsg").textContent = "Your grown-up has turned off sending code. Ask them to help."; $("bSend").disabled = true; $("bMsg").textContent = "Sending your blocks. This can take a few minutes the first time..."; const r = await build({ upload: true, kid: true, code: blocksToCode(PG, target()), name: "my-blocks" }); $("bMsg").textContent = r.ok ? "It worked! Look at your board." : "Not yet. " + r.text; if (r.ok) badge("blocks"); $("bSend").disabled = false; };
 $("kTabs").onclick = e => { const t = e.target.dataset.kt; if (!t) return; for (const b of $("kTabs").children) b.setAttribute("aria-pressed", b.dataset.kt === t); $("kMis").hidden = t !== "mis"; $("kBlk").hidden = t !== "blk"; $("kBdg").hidden = t !== "bdg"; if (t === "blk") drawBlocks(); if (t === "bdg") drawBadges(); };
 const BADGES = [["m0", "Light maker", "Finish Blinky light"], ["m1", "Traffic boss", "Finish Traffic light"], ["m2", "Button wizard", "Finish Magic button"], ["m3", "Tune maker", "Finish Beep machine"], ["m4", "Speedy hands", "Finish Quick fingers"], ["blocks", "Block builder", "Send your own blocks"], ["ask5", "Curious mind", "Ask Volty five questions"], ["all", "Master maker", "Win every other badge"]];
-function badge(id) { const L = store.get("badges", []); if (L.includes(id)) return; L.push(id); if (BADGES.slice(0, 7).every(b => L.includes(b[0])) && !L.includes("all")) L.push("all"); store.set("badges", L); const b = BADGES.find(x => x[0] === id); ask({ h: "New badge: " + b[1] + "!", p: "Well done. See all your badges on the Badges page.", yes: "Yay!", no: "Close" }); drawBadges(); }
+function badge(id) { const L = store.get("badges", []); if (L.includes(id)) return; L.push(id); if (BADGES.slice(0, 7).every(b => L.includes(b[0])) && !L.includes("all")) L.push("all"); store.set("badges", L); mood("happy"); const b = BADGES.find(x => x[0] === id); ask({ h: "New badge: " + b[1] + "!", p: "Well done. See all your badges on the Badges page.", yes: "Yay!", no: "Close" }); drawBadges(); }
 function drawBadges() { const L = store.get("badges", []); $("kBdg").innerHTML = `<h2>Your badges: ${L.length} of ${BADGES.length}</h2><div class="bdgs">${BADGES.map(([k, n, h]) => { const g = L.includes(k); return `<div><svg viewBox="0 0 100 100" width="92" aria-hidden="true"><path d="M34 58l-10 36 26-12 26 12-10-36z" fill="${g ? "#0a66d0" : "none"}" stroke="currentColor" stroke-width="2"/><circle cx="50" cy="42" r="34" fill="${g ? "#ffc145" : "none"}" stroke="currentColor" stroke-width="3" ${g ? "" : 'stroke-dasharray="6 6"'}/><path d="M50 20l7 14 15 2-11 11 3 15-14-7-14 7 3-15-11-11 15-2z" fill="${g ? "#fff" : "none"}" stroke="${g ? "#8a5200" : "currentColor"}" stroke-width="2"/></svg><b>${n}</b><br>${g ? "Won" : h}</div>`; }).join("")}</div>`; }
 onKid.push(m => badge("m" + M.indexOf(m)));
 let talking = store.get("talk", false);
@@ -789,7 +794,15 @@ onShow.push(v => { if (v === "sim") openSim(); else if (simReady) simF.contentWi
 const drawAds = () => { const off = store.get("noads", []), kid = store.get("kid", false); for (const a of document.querySelectorAll("[data-ad]")) a.hidden = kid || off.includes(a.dataset.ad); };
 document.addEventListener("click", e => { const k = e.target.dataset?.noad; if (k) { store.set("noads", [...store.get("noads", []), k]); drawAds(); } }); onShow.push(drawAds);
 
+/* ---------- 3D scenes and the graphics setting ---------- */
+still("volty3", Look.scene(5, "still")); Look.mount("hero", $("hero3")); Look.mount("viewer", $("stArt"), { spin: .1 }); Look.mount("viewer", $("live3"), { plain: true, near: .84, spin: .12 }); Look.mount("volty", $("volty3"), {}, v => { v3 = v; v.robot.wave(); }); taps.add(() => Look.serial());
+const drawGq = () => {
+  const st = Look.state, s = Look.slowed; for (const b of $("gqB").children) b.setAttribute("aria-pressed", b.dataset.g === (s === "mid" || st === "none" ? "low" : s === "max" ? "mid" : Look.level));
+  $("gqT").textContent = st === "none" ? "This computer has no graphics chip that 3D can use, so you see pictures. Press Max to try 3D anyway." : st === "slow" ? "3D was too slow on this computer, so you see pictures now." : st === "off" ? "3D could not open, so you see pictures. Press Max to try again." : s ? "Lowered to Balanced to keep CircuitFlow smooth on this computer." : { max: "Full 3D with shadows, glow and depth.", mid: "3D with smaller textures. Good for older computers.", low: "Pictures in place of 3D. Uses the least power." }[Look.level];
+};
+$("gqB").onclick = e => { const g = e.target.dataset.g; if (g) Look.set(g); }; Look.watch(() => { drawGq(); drawNote(); wire3(); }); drawGq();
+
 /* ---------- start ---------- */
 if (parent()) store.set("kid", true); // with a parent account the app always opens locked
-drawMine(); drawBadges(); show(store.get("view", "board"));
+drawMine(); drawBadges(); show(store.get("view", "board")); Look.go();
 }

@@ -118,8 +118,8 @@ function byName(t, linux) {
   let best = null; for (const [n, b] of BYNAME) if (n.length > 5 && (b.kind === "mpu") === !!linux && (k.includes(n) || (k.length > 7 && n.includes(k))) && (!best || Math.abs(n.length - k.length) < Math.abs(best[0].length - k.length))) best = [n, b]; return best?.[1] || null;
 }
 function searchBoards(q, max = 60) {
-  const w = q.toLowerCase().split(/\s+/).map(nrm).filter(Boolean); if (!w.length) return []; const out = [];
-  for (const b of [...BOARDS, ...DB.values()]) { const k = b.key || (b.key = nrm(b.n + b.chip + b.good)); if (w.every(x => k.includes(x))) out.push([nrm(b.n).startsWith(w[0]) ? 0 : nrm(b.n).includes(w[0]) ? 1 : 2, b.good ? 0 : 1, b.n.length, b]); }
+  const w = q.toLowerCase().split(/\s+/).map(nrm).filter(Boolean), Q = nrm(q); if (!w.length) return []; const out = [];
+  for (const b of [...BOARDS, ...DB.values()]) { const k = b.key || (b.key = nrm(b.n + b.chip + b.good)); if (!w.every(x => k.includes(x))) continue; const n = nrm(b.n); out.push([n === Q ? 0 : n.startsWith(Q) ? 1 : n.includes(Q) ? 2 : w.every(x => n.includes(x)) ? 3 : n.startsWith(w[0]) ? 4 : n.includes(w[0]) ? 5 : 6, b.good ? 0 : 1, b.n.length, b]); }
   return out.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).slice(0, max).map(x => x[3]);
 }
 
