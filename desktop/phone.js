@@ -1,0 +1,35 @@
+// Lets a phone on the same Wi-Fi use the AI on this computer. It is off until the person turns it on in Settings.
+// The phone opens a page from here. Every request for the AI must carry the secret code from the QR picture.
+const http = require("http"), fs = require("fs"), path = require("path"), os = require("os"), crypto = require("crypto"), { lan } = require("./board.js");
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg" };
+const FILES = new Set(["mobile.html", "mobile.js", "boards.js", "kit.js", "forms.js", "look.js", "gfx.js", "know.js", "flownet.js", "flow.js", "builds.js", "robo.js", "chat.js", "all.json", "boards-3d.webp", "scenes-3d.webp", "bench.webp", "icon-192.png"]);
+const HEAD = { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cache-Control": "no-cache", "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'" };
+module.exports = function make({ www, keyFile, brain, look, onCode, port: first = 41730 }) {
+  let srv = null, port = 0, key = "", live = 0;
+  const loadKey = fresh => { if (!fresh) try { key = JSON.parse(fs.readFileSync(keyFile, "utf8")).key; } catch { } if (fresh || !/^[a-f0-9]{32}$/.test(key)) { key = crypto.randomBytes(16).toString("hex"); fs.mkdirSync(path.dirname(keyFile), { recursive: true }); fs.writeFileSync(keyFile, JSON.stringify({ key }), { mode: 0o600 }); } };
+  // The Wi-Fi address of this computer. Addresses of virtual machines and VPNs do not reach a phone.
+  function address() { const L = []; for (const [n, A] of Object.entries(os.networkInterfaces())) for (const a of A || []) if (a.family === "IPv4" && !a.internal && lan(a.address)) L.push({ ip: a.address, s: (/vEthernet|Virtual|VMware|WSL|Docker|Hyper-V|TAP|VPN|Tailscale|ZeroTier|Bluetooth/i.test(n) ? 0 : 2) + (/Wi-?Fi|wlan|wireless|^en\d|^wl/i.test(n) ? 1 : 0) }); return L.sort((a, b) => b.s - a.s)[0]?.ip || ""; }
+  const allowed = r => { const a = Buffer.from(String(r.headers.authorization || "").replace(/^Bearer /, "")), b = Buffer.from(key); return a.length === b.length && crypto.timingSafeEqual(a, b); };
+  const body = (r, max) => new Promise((y, n) => { const L = []; let k = 0; r.on("data", d => { k += d.length; if (k > max) { n(Error("Too big")); r.destroy(); } else L.push(d); }); r.on("end", () => { try { y(JSON.parse(Buffer.concat(L).toString("utf8"))); } catch { n(Error("Not readable")); } }); r.on("error", n); });
+  const part = c => c?.type === "text" && typeof c.text === "string" ? { type: "text", text: c.text } : c?.type === "image_url" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(c.image_url?.url || "") ? { type: "image_url", image_url: { url: c.image_url.url } } : null;
+  function clean(p) { // only what the AI page really sends
+    if (!Array.isArray(p?.messages) || !p.messages.length || p.messages.length > 220) throw Error("Not readable"); const messages = p.messages.map(m => { if (!["system", "user", "assistant"].includes(m?.role)) throw Error("Not readable"); const c = typeof m.content === "string" ? m.content : Array.isArray(m.content) && m.content.length < 6 ? m.content.map(part) : null; if (c === null || Array.isArray(c) && c.includes(null)) throw Error("Not readable"); return { role: m.role, content: c }; });
+    return { messages, n: Math.max(1, Math.min(2400, +p.n || 400)), temp: Math.max(0, Math.min(1.2, +p.temp || 0)), slot: ["sort", "talk", "code"].includes(p.slot) ? p.slot : "talk", ...(typeof p.grammar === "string" && p.grammar.length < 2000 ? { grammar: p.grammar } : {}), ...(p.schema && typeof p.schema === "object" && JSON.stringify(p.schema).length < 12000 ? { schema: p.schema } : {}) };
+  }
+  async function answer(q, s) {
+    const send = (code, o) => { s.writeHead(code, { ...HEAD, "Content-Type": TYPES[".json"] }); s.end(JSON.stringify(o)); }, u = new URL(q.url, "http://x"), name = u.pathname.slice(1) || "mobile.html";
+    if (!lan(q.socket.remoteAddress || "") || !/^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/.test(q.headers.host || "")) return send(403, { error: "Only for phones on your own Wi-Fi." }); // a plain address, so no website can pretend to be this page
+    if (!name.startsWith("api/")) { if (q.method !== "GET" || !FILES.has(name)) return send(404, { error: "Not found" }); s.writeHead(200, { ...HEAD, "Content-Type": TYPES[path.extname(name)] || "application/octet-stream" }); return fs.createReadStream(path.join(www, name)).on("error", () => s.destroy()).pipe(s); }
+    if (!allowed(q)) return send(401, { error: "This phone needs a new code. Scan the picture in CircuitFlow, Settings." });
+    if (name === "api/hi" && q.method === "GET") { const b = await brain.status(); return send(200, { brain: b.name, eyes: b.senses, ready: !!b.brain }); } if (q.method !== "POST" || !/^application\/json/.test(q.headers["content-type"] || "")) return send(405, { error: "Not allowed" });
+    if (name === "api/look") { const p = await body(q, 4000); return send(200, await look(p.q).catch(() => [])); }
+    if (name === "api/code") { const p = await body(q, 400000); if (typeof p.code !== "string" || p.code.length > 200000) return send(400, { error: "Not readable" }); onCode({ code: p.code, name: String(p.name || "from-phone").slice(0, 60) }); return send(200, { ok: true }); }
+    if (name !== "api/chat") return send(404, { error: "Not found" }); if (live >= 3) return send(429, { error: "The computer is busy with other questions. Try again in a moment." });
+    const p = clean(await body(q, 6e6)); live++; let kill = null; s.writeHead(200, { ...HEAD, "Content-Type": "application/x-ndjson; charset=utf-8" }); s.on("close", () => { if (!s.writableEnded) kill?.(); }); const line = o => { if (!s.destroyed) s.write(JSON.stringify(o) + "\n"); };
+    try { await brain.chat(p, (t, x) => { if (t === "out") line({ o: x }); if (t === "t") line({ t: x }); }, h => { kill = h.kill; }); line({ d: 1 }); } catch (e) { line({ e: e.message }); } finally { live--; s.end(); }
+  }
+  const state = () => { const ip = srv ? address() : ""; return { on: !!srv, url: ip ? `http://${ip}:${port}/#k=${key}` : "" }; };
+  async function on() { if (srv) return state(); loadKey(); const s = http.createServer((q, r) => { answer(q, r).catch(e => { if (!r.headersSent) { r.writeHead(400, { ...HEAD, "Content-Type": TYPES[".json"] }); r.end(JSON.stringify({ error: e.message })); } else r.destroy(); }); }); s.headersTimeout = 15000; s.requestTimeout = 60000; for (let i = 0; i < 8; i++) { const ok = await new Promise(y => { s.once("error", () => y(false)); s.listen(first + i, "0.0.0.0", () => y(true)); }); if (ok) { srv = s; port = first + i; return state(); } } throw Error("No free address was found for the phone page."); }
+  function off() { if (srv) { srv.closeAllConnections?.(); srv.close(); srv = null; } return state(); }
+  return { state, on, off, renew() { loadKey(true); srv?.closeAllConnections?.(); return state(); } };
+};

@@ -1,10 +1,16 @@
 // CircuitFlow desktop app. The page runs in a sandbox and can only ask for the actions listed here.
 const { app, BrowserWindow, ipcMain, protocol, session, shell, dialog, net: enet, Menu } = require("electron");
 const path = require("path"), fs = require("fs"), fsp = fs.promises, os = require("os"), { spawn } = require("child_process"), { pathToFileURL } = require("url");
-const { HELPERS, lan } = require("./board.js");
+const { HELPERS, lan } = require("./board.js"), brain = require("./brain.js"), makeLook = require("./online.js"), makePhone = require("./phone.js");
 const WIN = process.platform === "win32", MAC = process.platform === "darwin", WWW = path.join(__dirname, "www"), REPO = "advithvemula/circuitflow";
 const DOCS = () => path.join(app.getPath("documents"), "CircuitFlow"), PACK = WIN ? path.join(os.homedir(), "AppData", "Local", "Arduino15") : MAC ? path.join(os.homedir(), "Library", "Arduino15") : path.join(os.homedir(), ".arduino15");
 const CLI = path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, "bin", (MAC ? "mac" : WIN ? "win" : "linux") + "-" + process.arch), "arduino-cli" + (WIN ? ".exe" : ""));
+
+// RoboCode's brain: the engine comes with the app, the model files are downloaded once by the person
+const LOCAL = () => WIN ? path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local"), "CircuitFlow") : app.getPath("userData"), DEV = n => app.isPackaged ? "" : process.env[n] || "";
+const setUpBrain = () => brain.init({ dir: DEV("CF_BRAIN") || path.join(LOCAL(), "brain"), bin: DEV("CF_ENGINE") || (app.isPackaged ? path.join(process.resourcesPath, "ai") : path.join(__dirname, "bin", "ai-" + (WIN ? "win" : MAC ? "mac" : "linux") + "-" + process.arch)), fetch: (...a) => enet.fetch(...a) });
+const LOOK = makeLook((...a) => enet.fetch(...a)), AI = { brainChat: brain.chat, brainGet: brain.get, brainHear: brain.hear }; let phone = null;
+const phoneNote = () => path.join(app.getPath("userData"), "phone.json"), phoneOf = () => phone = phone || makePhone({ www: WWW, keyFile: path.join(app.getPath("userData"), "phone-code.json"), brain, look: LOOK, onCode: p => { if (win) { win.webContents.send("cf:phone", p); win.show(); } } });
 
 protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true } }]);
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -30,6 +36,9 @@ const CALLS = {
   reveal: p => { shell.showItemInFolder(own(p)); },
   info: () => ({ platform: process.platform, arch: process.arch, version: app.getVersion(), docs: path.dirname(DOCS()), sep: path.sep, pack: PACK, exe: WIN ? ".exe" : "", cli: fs.existsSync(CLI) ? CLI : "" }),
   update: async () => { try { const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { signal: AbortSignal.timeout(6000), headers: { Accept: "application/vnd.github+json" } }), j = await r.json(), n = v => String(v).replace(/^v/, "").split(".").reduce((s, x) => s * 1000 + (+x || 0), 0); return n(j.tag_name) > n(app.getVersion()) ? j.tag_name : ""; } catch { return ""; } },
+  brain: (f, k) => { if (f === "use" || f === "remove") return brain[f](String(k)); if (f === "status" || f === "stop") return brain[f](); throw Error("Unknown"); },
+  look: q => LOOK(q),
+  phone: async f => { if (!["state", "on", "off", "renew"].includes(f)) throw Error("Unknown"); const r = await phoneOf()[f](); if (f === "on" || f === "off") fs.writeFileSync(phoneNote(), JSON.stringify({ on: f === "on" })); return r; },
   answer: (id, v) => { ASK.get(id)?.(v); ASK.delete(id); }
 };
 const ASK = new Map(); let asks = 0; const askPage = (kind, data) => new Promise(r => { const id = ++asks; ASK.set(id, r); win.webContents.send("cf:ask", id, kind, data); });
@@ -53,7 +62,7 @@ function sshRead({ ip, user, cmd }, emit) { // password goes straight to the boa
 }
 ipcMain.handle("cf:start", (e, kind, name, p) => {
   mine(e); const id = ++runs, to = e.sender, emit = (t, x) => { if (!to.isDestroyed()) to.send("cf:ev", id, t, x); }, keep = h => RUNS.set(id, h);
-  const job = kind === "run" ? runProgram(p, emit, keep) : kind === "ssh" ? sshRead(p, emit) : Object.hasOwn(HELPERS, name) ? HELPERS[name](p || {}, emit, keep) : Promise.reject(Error("Unknown"));
+  const job = kind === "run" ? runProgram(p, emit, keep) : kind === "ssh" ? sshRead(p, emit) : Object.hasOwn(HELPERS, name) ? HELPERS[name](p || {}, emit, keep) : Object.hasOwn(AI, name) ? AI[name](p || {}, emit, keep) : Promise.reject(Error("Unknown"));
   Promise.resolve(job).then(c => emit("end", typeof c === "number" ? c : 0), x => { emit("err", String(x?.message || x)); emit("end", -1); }).finally(() => RUNS.delete(id)); return id;
 });
 ipcMain.handle("cf:to", (e, id, what, data) => { mine(e); const h = RUNS.get(id); if (h && ["write", "end", "kill"].includes(what)) h[what]?.(data); });
@@ -62,7 +71,7 @@ const stopAll = () => { for (const h of RUNS.values()) try { h.kill?.(); } catch
 /* ---------- window ---------- */
 function open() {
   win = new BrowserWindow({ width: 1280, height: 860, minWidth: 380, minHeight: 560, title: "CircuitFlow", backgroundColor: "#fdfbff", icon: path.join(__dirname, "icon.png"), show: false, webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false } });
-  win.once("ready-to-show", () => win.show()); win.webContents.on("did-start-navigation", d => { if (d.isMainFrame && !d.isSameDocument) stopAll(); }); win.on("closed", () => { stopAll(); win = null; }); win.loadURL("app://circuitflow/index.html");
+  win.once("ready-to-show", () => win.show()); win.webContents.on("did-start-navigation", d => { if (d.isMainFrame && !d.isSameDocument) stopAll(); }); win.on("closed", () => { stopAll(); brain.stop(); win = null; }); win.loadURL("app://circuitflow/index.html");
   win.webContents.on("select-bluetooth-device", (e, list, cb) => { e.preventDefault(); win.webContents.send("cf:ble", list.map(d => ({ id: d.deviceId, name: d.deviceName }))); if (!open.ble) { open.ble = true; askPage("ble").then(v => { open.ble = false; open.cb(v || ""); }); } open.cb = cb; });
 }
 app.on("web-contents-created", (_, c) => {
@@ -72,8 +81,10 @@ app.on("web-contents-created", (_, c) => {
 app.whenReady().then(() => {
   protocol.handle("app", serve); Menu.setApplicationMenu(MAC ? Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }, { role: "windowMenu" }]) : null);
   const okd = new Set(), plain = ["fullscreen", "clipboard-sanitized-write", "pointerLock"], from = (wc, d) => (d?.requestingUrl || d?.securityOrigin || "") + "";
-  session.defaultSession.setPermissionCheckHandler((wc, p, origin) => plain.includes(p) || (p === "media" && okd.has(p) && origin.startsWith("app://simulator")));
-  session.defaultSession.setPermissionRequestHandler(async (wc, p, cb, d) => { if (plain.includes(p)) return cb(true); if (p !== "media" || !from(wc, d).startsWith("app://simulator")) return cb(false); if (okd.has(p)) return cb(true); const r = await dialog.showMessageBox(win, { type: "question", message: "Let CirkitBot use the camera or microphone?", detail: "The simulator uses it only for its camera and voice projects.", buttons: ["Allow", "Not now"], defaultId: 1, cancelId: 1 }); if (r.response === 0) okd.add(p); cb(r.response === 0); });
+  session.defaultSession.setPermissionCheckHandler((wc, p, origin, d) => plain.includes(p) || p === "media" && (origin.startsWith("app://circuitflow") ? d?.mediaType === "audio" : okd.has(p) && origin.startsWith("app://simulator")));
+  session.defaultSession.setPermissionRequestHandler(async (wc, p, cb, d) => { if (plain.includes(p)) return cb(true); if (p === "media" && from(wc, d).startsWith("app://circuitflow")) return cb((d.mediaTypes || []).length > 0 && d.mediaTypes.every(t => t === "audio")); /* the microphone button beside the chat */ if (p !== "media" || !from(wc, d).startsWith("app://simulator")) return cb(false); if (okd.has(p)) return cb(true); const r = await dialog.showMessageBox(win, { type: "question", message: "Let CirkitBot use the camera or microphone?", detail: "The simulator uses it only for its camera and voice projects.", buttons: ["Allow", "Not now"], defaultId: 1, cancelId: 1 }); if (r.response === 0) okd.add(p); cb(r.response === 0); });
+  setUpBrain(); try { if (JSON.parse(fs.readFileSync(phoneNote(), "utf8")).on) phoneOf().on().catch(() => { }); } catch { }
   open(); app.on("activate", () => { if (!BrowserWindow.getAllWindows().length) open(); });
 });
+app.on("will-quit", () => { stopAll(); brain.stop(); phone?.off(); });
 app.on("window-all-closed", () => { if (!MAC) app.quit(); });

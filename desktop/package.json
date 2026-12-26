@@ -1,5 +1,5 @@
 {
-  "name": "circuitflow", "productName": "CircuitFlow", "version": "1.2.0", "private": true,
+  "name": "circuitflow", "productName": "CircuitFlow", "version": "1.3.0", "private": true,
   "description": "Identify clone development boards, wire parts, write code and learn electronics.",
   "homepage": "https://circuitflow.onrender.com", "author": { "name": "CircuitFlow", "email": "noreply@circuitflow.onrender.com" }, "main": "main.js",
   "scripts": { "prepare-app": "node prepare.js", "start": "node prepare.js && electron .", "dist": "electron-builder --publish never" },
@@ -7,9 +7,9 @@
   "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" },
   "build": {
     "appId": "com.onrender.circuitflow", "productName": "CircuitFlow", "npmRebuild": false, "publish": null,
-    "files": ["main.js", "preload.js", "board.js", "icon.png", "www/**", "!**/cpu-features/**"],
+    "files": ["main.js", "preload.js", "board.js", "brain.js", "online.js", "phone.js", "icon.png", "www/**", "!**/cpu-features/**"],
     "asarUnpack": ["**/*.node"],
-    "extraResources": [{ "from": "bin/${os}-${arch}", "to": "." }, { "from": "NOTICE.txt", "to": "NOTICE.txt" }],
+    "extraResources": [{ "from": "bin/${os}-${arch}", "to": "." }, { "from": "bin/ai-${os}-${arch}", "to": "ai" }, { "from": "NOTICE.txt", "to": "NOTICE.txt" }],
     "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "artifactName": "CircuitFlow-Windows.exe", "icon": "icon.png" },
     "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true },
     "mac": { "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }], "artifactName": "CircuitFlow-Mac-${arch}.dmg", "icon": "icon.png", "identity": "-", "hardenedRuntime": false, "gatekeeperAssess": false, "category": "public.app-category.developer-tools", "extendInfo": { "NSBluetoothAlwaysUsageDescription": "Finds Bluetooth boards.", "NSCameraUsageDescription": "Used by CirkitBot camera projects.", "NSMicrophoneUsageDescription": "Used by CirkitBot voice projects.", "NSLocalNetworkUsageDescription": "Finds Wi-Fi boards on your network." } },

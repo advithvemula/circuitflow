@@ -5,8 +5,14 @@ Electron, MIT. https://github.com/electron/electron
 serialport, MIT. https://github.com/serialport/node-serialport
 ssh2, MIT. https://github.com/mscdex/ssh2
 qrcode-generator, MIT. https://github.com/kazuhikoarase/qrcode-generator
+llama.cpp v1.2.0, MIT. https://github.com/ggml-org/llama.cpp
 three.js, MIT, copyright 2010-2026 three.js authors. https://github.com/mrdoob/three.js
 Board lists use names, USB IDs and specs from the Arduino, Espressif, STM32duino, arduino-pico, PlatformIO, CircuitPython, MicroPython and Armbian projects.
 
 Flow, the AI inside CircuitFlow, was made for this app. Its word meanings are a small, reduced part of
 the word vectors in en_core_web_md, copyright (c) Explosion, MIT License: https://github.com/explosion/spacy-models
+
+RoboCode's brain is not inside the installer. The app downloads the one you choose from Hugging Face:
+Gemma 4 E2B, by Google. https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF
+Qwen 3.5 2B, by Alibaba Cloud. https://huggingface.co/unsloth/Qwen3.5-2B-GGUF
+Each comes with its own license, shown on its page.
